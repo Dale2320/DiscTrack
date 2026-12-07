@@ -151,11 +151,27 @@
       <div class="panel">
         <h2 id="authTitle">Welcome back</h2>
 
-        <input id="email" type="email"
-          placeholder="Email address" autocomplete="email">
+        <input
+          id="displayName"
+          type="text"
+          placeholder="Display name (for new accounts)"
+          autocomplete="nickname"
+          maxlength="24"
+        >
 
-        <input id="password" type="password"
-          placeholder="Password" autocomplete="current-password">
+        <input
+          id="email"
+          type="email"
+          placeholder="Email address"
+          autocomplete="email"
+        >
+
+        <input
+          id="password"
+          type="password"
+          placeholder="Password"
+          autocomplete="current-password"
+        >
 
         <button id="loginButton">Log In</button>
 
@@ -170,7 +186,7 @@
     <section id="app">
       <div class="welcome">
         <h1>Welcome to DiscTrack</h1>
-        <p id="userEmail"></p>
+        <p id="userDisplayName"></p>
       </div>
 
       <div class="dashboard-card">
@@ -197,9 +213,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <script>
-    // We'll add your Supabase connection here next.
-    const SUPABASE_URL = "https://oydzsnpybievfvtgeufn.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_A_q37te1nIrdrdOZKDNdqQ_uY_AWs7a";
+    // Your Supabase connection
+    const SUPABASE_URL = "";
+    const SUPABASE_KEY = "";
 
     const supabaseClient = window.supabase.createClient(
       SUPABASE_URL,
@@ -210,53 +226,101 @@
     const appSection = document.getElementById("app");
     const status = document.getElementById("status");
 
+    // Update the screen depending on login status
     async function updateScreen() {
-      const { data: { session } } =
+      const { data: { session }, error } =
         await supabaseClient.auth.getSession();
+
+      if (error) {
+        status.textContent = error.message;
+        return;
+      }
 
       if (session) {
         authSection.style.display = "none";
         appSection.style.display = "block";
 
-        document.getElementById("userEmail").textContent =
-          session.user.email;
+        const displayName =
+          session.user.user_metadata?.display_name;
+
+        document.getElementById("userDisplayName").textContent =
+          displayName || "Your account is ready!";
       } else {
         authSection.style.display = "block";
         appSection.style.display = "none";
       }
     }
 
+    // Create a new account
     document.getElementById("signupButton")
       .addEventListener("click", async () => {
-        const email = document.getElementById("email").value;
-        const password = document.getElementById("password").value;
+
+        const displayName =
+          document.getElementById("displayName").value.trim();
+
+        const email =
+          document.getElementById("email").value.trim();
+
+        const password =
+          document.getElementById("password").value;
+
+        // Validate display name
+        if (displayName.length < 2 || displayName.length > 24) {
+          status.textContent =
+            "Your display name must be between 2 and 24 characters.";
+          return;
+        }
+
+        if (!email || !password) {
+          status.textContent =
+            "Please enter your email and password.";
+          return;
+        }
 
         status.textContent = "Creating account...";
 
-        const { error } = await supabaseClient.auth.signUp({
-          email,
-          password
-        });
+        const { data, error } =
+          await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: {
+              data: {
+                display_name: displayName
+              }
+            }
+          });
 
         if (error) {
           status.textContent = error.message;
+          return;
+        }
+
+        if (data.session) {
+          status.textContent = "";
+          await updateScreen();
         } else {
           status.textContent =
-            "Account created! Check your email to confirm your account.";
+            "Account created! Check your email to confirm your account before logging in.";
         }
       });
 
+    // Log into an existing account
     document.getElementById("loginButton")
       .addEventListener("click", async () => {
-        const email = document.getElementById("email").value;
-        const password = document.getElementById("password").value;
+
+        const email =
+          document.getElementById("email").value.trim();
+
+        const password =
+          document.getElementById("password").value;
 
         status.textContent = "Logging in...";
 
-        const { error } = await supabaseClient.auth.signInWithPassword({
-          email,
-          password
-        });
+        const { error } =
+          await supabaseClient.auth.signInWithPassword({
+            email,
+            password
+          });
 
         if (error) {
           status.textContent = error.message;
@@ -266,12 +330,21 @@
         }
       });
 
+    // Log out
     document.getElementById("logoutButton")
       .addEventListener("click", async () => {
-        await supabaseClient.auth.signOut();
+
+        const { error } = await supabaseClient.auth.signOut();
+
+        if (error) {
+          status.textContent = error.message;
+          return;
+        }
+
         await updateScreen();
       });
 
+    // Check whether someone is already logged in
     updateScreen();
   </script>
 
