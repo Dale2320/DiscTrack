@@ -201,7 +201,7 @@
     const SUPABASE_URL = "https://oydzsnpybievfvtgeufn.supabase.co";
     const SUPABASE_KEY = "sb_publishable_A_q37te1nIrdrdOZKDNdqQ_uY_AWs7a";
 
-    const supabase = window.supabase.createClient(
+    const supabaseClient = window.supabase.createClient(
       SUPABASE_URL,
       SUPABASE_KEY
     );
@@ -212,7 +212,7 @@
 
     async function updateScreen() {
       const { data: { session } } =
-        await supabase.auth.getSession();
+        await supabaseClient.auth.getSession();
 
       if (session) {
         authSection.style.display = "none";
@@ -233,7 +233,7 @@
 
         status.textContent = "Creating account...";
 
-        const { error } = await supabase.auth.signUp({
+        const { error } = await supabaseClient.auth.signUp({
           email,
           password
         });
@@ -253,7 +253,7 @@
 
         status.textContent = "Logging in...";
 
-        const { error } = await supabase.auth.signInWithPassword({
+        const { error } = await supabaseClient.auth.signInWithPassword({
           email,
           password
         });
@@ -268,7 +268,7 @@
 
     document.getElementById("logoutButton")
       .addEventListener("click", async () => {
-        await supabase.auth.signOut();
+        await supabaseClient.auth.signOut();
         await updateScreen();
       });
 
