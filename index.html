@@ -182,11 +182,70 @@
         <p id="status"></p>
       </div>
     </section>
+    
+<section id="groupOnboarding" style="display: none;">
+  <div class="welcome">
+    <h1>Welcome to DiscTrack!</h1>
+    <p>Before you start playing, create a group or join your friends.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Create a Group</h2>
+
+    <input
+      id="groupName"
+      type="text"
+      placeholder="Enter group name"
+      maxlength="60"
+    >
+
+    <button id="createGroupButton">
+      Create Group
+    </button>
+
+    <div id="inviteResult" style="display: none; margin-top: 20px;">
+      <p>Your group has been created!</p>
+      <p style="margin-top: 10px;">Share this invitation code with your friends:</p>
+
+      <h2 id="inviteCode"
+        style="text-align: center; margin: 15px 0; color: #8ed49b; letter-spacing: 2px;">
+      </h2>
+
+      <button id="copyInviteButton">
+        Copy Invitation Code
+      </button>
+
+      <button id="continueButton" class="secondary">
+        Continue to DiscTrack
+      </button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 20px;">
+    <h2>Join a Group</h2>
+
+    <input
+      id="inviteInput"
+      type="text"
+      placeholder="Enter invitation code"
+      maxlength="16"
+    >
+
+    <button id="joinGroupButton">
+      Join Group
+    </button>
+  </div>
+
+  <p id="groupStatus" style="margin-top: 15px;"></p>
+</section>
 
     <section id="app">
       <div class="welcome">
         <h1>Welcome to DiscTrack</h1>
         <p id="userDisplayName"></p>
+        <p id="currentGroupName"
+        style="color: #8ed49b; margin-top: 8px;">
+        </p>
       </div>
 
       <div class="dashboard-card">
@@ -227,29 +286,179 @@
     const status = document.getElementById("status");
 
     // Update the screen depending on login status
-    async function updateScreen() {
-      const { data: { session }, error } =
-        await supabaseClient.auth.getSession();
+   
+async function updateScreen() {
+  const { data: { session }, error } =
+    await supabaseClient.auth.getSession();
 
-      if (error) {
-        status.textContent = error.message;
-        return;
-      }
+  if (error) {
+    status.textContent = error.message;
+    return;
+  }
 
-      if (session) {
-        authSection.style.display = "none";
-        appSection.style.display = "block";
+  const groupOnboarding =
+    document.getElementById("groupOnboarding");
 
-        const displayName =
-          session.user.user_metadata?.display_name;
+  if (!session) {
+    authSection.style.display = "block";
+    appSection.style.display = "none";
+    groupOnboarding.style.display = "none";
+    return;
+  }
 
-        document.getElementById("userDisplayName").textContent =
-          displayName || "Your account is ready!";
-      } else {
-        authSection.style.display = "block";
-        appSection.style.display = "none";
-      }
+  authSection.style.display = "none";
+
+// Create a new group
+document.getElementById("createGroupButton")
+  .addEventListener("click", async () => {
+
+    const groupName =
+      document.getElementById("groupName").value.trim();
+
+    const groupStatus =
+      document.getElementById("groupStatus");
+
+    if (!groupName || groupName.length > 60) {
+      groupStatus.textContent =
+        "Enter a group name between 1 and 60 characters.";
+      return;
     }
+
+    groupStatus.textContent = "Creating your group...";
+
+    const { data, error } =
+      await supabaseClient.rpc(
+        "create_disc_group_with_invite",
+        { p_name: groupName }
+      );
+
+    if (error) {
+      groupStatus.textContent = error.message;
+      return;
+    }
+
+    document.getElementById("inviteCode").textContent =
+      data.invite_code;
+
+    document.getElementById("inviteResult").style.display =
+      "block";
+
+    groupStatus.textContent =
+      "Your group was created successfully!";
+  });
+
+
+// Copy invitation code
+document.getElementById("copyInviteButton")
+  .addEventListener("click", async () => {
+
+    const code =
+      document.getElementById("inviteCode").textContent;
+
+    try {
+      await navigator.clipboard.writeText(code);
+
+      document.getElementById("groupStatus").textContent =
+        "Invitation code copied!";
+    } catch (error) {
+      document.getElementById("groupStatus").textContent =
+        "Copy failed. You can select and copy the code manually.";
+    }
+  });
+
+
+// Continue after creating a group
+document.getElementById("continueButton")
+  .addEventListener("click", async () => {
+    await updateScreen();
+  });
+
+
+// Join an existing group
+document.getElementById("joinGroupButton")
+  .addEventListener("click", async () => {
+
+    const inviteCode =
+      document.getElementById("inviteInput").value.trim();
+
+    const groupStatus =
+      document.getElementById("groupStatus");
+
+    if (inviteCode.length !== 16) {
+      groupStatus.textContent =
+        "Please enter a valid 16-character invitation code.";
+      return;
+    }
+
+    groupStatus.textContent = "Joining group...";
+
+    const { data, error } =
+      await supabaseClient.rpc(
+        "join_disc_group",
+        { p_invite_code: inviteCode }
+      );
+
+    if (error) {
+      groupStatus.textContent = error.message;
+      return;
+    }
+
+    groupStatus.textContent =
+      "Successfully joined " + data.group_name + "!";
+
+    await updateScreen();
+  });
+
+  // Find the groups this account belongs to.
+  const { data: memberships, error: membershipError } =
+    await supabaseClient
+      .from("group_members")
+      .select("group_id")
+      .eq("user_id", session.user.id);
+
+  if (membershipError) {
+    groupOnboarding.style.display = "block";
+    appSection.style.display = "none";
+    document.getElementById("groupStatus").textContent =
+      membershipError.message;
+    return;
+  }
+
+  // No groups? Show onboarding.
+  if (!memberships || memberships.length === 0) {
+    appSection.style.display = "none";
+    groupOnboarding.style.display = "block";
+    return;
+  }
+
+  // Retrieve the names of the groups.
+  const groupIds = memberships.map(item => item.group_id);
+
+  const { data: groups, error: groupError } =
+    await supabaseClient
+      .from("groups")
+      .select("id, name")
+      .in("id", groupIds);
+
+  if (groupError) {
+    groupOnboarding.style.display = "block";
+    appSection.style.display = "none";
+    document.getElementById("groupStatus").textContent =
+      groupError.message;
+    return;
+  }
+
+  // Show the dashboard.
+  groupOnboarding.style.display = "none";
+  appSection.style.display = "block";
+
+  document.getElementById("userDisplayName").textContent =
+    session.user.user_metadata?.display_name || "Welcome!";
+
+  document.getElementById("currentGroupName").textContent =
+    groups.map(group => group.name).join(", ");
+}
+
 
     // Create a new account
     document.getElementById("signupButton")
