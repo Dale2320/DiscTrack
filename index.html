@@ -1,0 +1,279 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DiscTrack</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #101812;
+      color: #f3f5f2;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 22px;
+      border-bottom: 1px solid #29372d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-size: 25px;
+      font-weight: bold;
+      color: #8ed49b;
+    }
+
+    main {
+      width: min(500px, 92%);
+      margin: 70px auto;
+    }
+
+    .welcome {
+      text-align: center;
+      margin-bottom: 35px;
+    }
+
+    .welcome h1 {
+      font-size: 34px;
+      margin-bottom: 12px;
+    }
+
+    .welcome p {
+      color: #aab8ad;
+      line-height: 1.5;
+    }
+
+    .panel {
+      background: #1a261e;
+      border: 1px solid #304235;
+      border-radius: 14px;
+      padding: 25px;
+    }
+
+    .panel h2 {
+      margin-bottom: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: 1px solid #405246;
+      background: #101812;
+      color: white;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #79c88a;
+      color: #102015;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #304235;
+      color: white;
+    }
+
+    button:hover {
+      opacity: 0.88;
+    }
+
+    #status {
+      margin-top: 15px;
+      color: #b5dabb;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    #app {
+      display: none;
+    }
+
+    .dashboard-card {
+      background: #1a261e;
+      border: 1px solid #304235;
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 15px;
+    }
+
+    .dashboard-card p {
+      color: #aab8ad;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 500px) {
+      main {
+        margin-top: 40px;
+      }
+
+      .welcome h1 {
+        font-size: 29px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">DiscTrack</div>
+  </header>
+
+  <main>
+    <section id="auth">
+      <div class="welcome">
+        <h1>Track your game.</h1>
+        <p>Your rounds, your courses, your stats.<br>
+        All in one place.</p>
+      </div>
+
+      <div class="panel">
+        <h2 id="authTitle">Welcome back</h2>
+
+        <input id="email" type="email"
+          placeholder="Email address" autocomplete="email">
+
+        <input id="password" type="password"
+          placeholder="Password" autocomplete="current-password">
+
+        <button id="loginButton">Log In</button>
+
+        <button id="signupButton" class="secondary">
+          Create Account
+        </button>
+
+        <p id="status"></p>
+      </div>
+    </section>
+
+    <section id="app">
+      <div class="welcome">
+        <h1>Welcome to DiscTrack</h1>
+        <p id="userEmail"></p>
+      </div>
+
+      <div class="dashboard-card">
+        <h2>Your Player Profile</h2>
+        <p>Player profiles will be available here.</p>
+      </div>
+
+      <div class="dashboard-card">
+        <h2>Start a Round</h2>
+        <p>Course selection and scorekeeping are coming next.</p>
+      </div>
+
+      <div class="dashboard-card">
+        <h2>Round History</h2>
+        <p>Your previous rounds and statistics will appear here.</p>
+      </div>
+
+      <button id="logoutButton" class="secondary">
+        Log Out
+      </button>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    // We'll add your Supabase connection here next.
+    const SUPABASE_URL = "YOUR_PROJECT_URL";
+    const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+
+    const supabase = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    const authSection = document.getElementById("auth");
+    const appSection = document.getElementById("app");
+    const status = document.getElementById("status");
+
+    async function updateScreen() {
+      const { data: { session } } =
+        await supabase.auth.getSession();
+
+      if (session) {
+        authSection.style.display = "none";
+        appSection.style.display = "block";
+
+        document.getElementById("userEmail").textContent =
+          session.user.email;
+      } else {
+        authSection.style.display = "block";
+        appSection.style.display = "none";
+      }
+    }
+
+    document.getElementById("signupButton")
+      .addEventListener("click", async () => {
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+
+        status.textContent = "Creating account...";
+
+        const { error } = await supabase.auth.signUp({
+          email,
+          password
+        });
+
+        if (error) {
+          status.textContent = error.message;
+        } else {
+          status.textContent =
+            "Account created! Check your email to confirm your account.";
+        }
+      });
+
+    document.getElementById("loginButton")
+      .addEventListener("click", async () => {
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+
+        status.textContent = "Logging in...";
+
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) {
+          status.textContent = error.message;
+        } else {
+          status.textContent = "";
+          await updateScreen();
+        }
+      });
+
+    document.getElementById("logoutButton")
+      .addEventListener("click", async () => {
+        await supabase.auth.signOut();
+        await updateScreen();
+      });
+
+    updateScreen();
+  </script>
+
+</body>
+</html>
